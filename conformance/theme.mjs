@@ -95,6 +95,48 @@ const cases = {
       "split"
     ),
   },
+  "names with a decimal point": {
+    "assets/css/app.css": String.raw`
+      @theme {
+        --spacing-*: initial;
+        --spacing-1_5: 6px;
+        --spacing-2\.5: 10px;
+        --text-1_5: 1rem;
+        --text-a_b: 1rem;
+        --radius-3\.5: 1px;
+      }`,
+    classes: [
+      ["p-1.5", "p-px"],
+      ["p-1_5", "p-px"],
+      ["p-2.5", "p-px"],
+      ["p-3.5", "p-px"],
+      ["text-1.5", "text-[1px]"],
+      ["text-a_b", "text-[1px]"],
+      ["text-a.b", "text-[1px]"],
+      ["rounded-3.5", "rounded-full"],
+      ["rounded-3_5", "rounded-full"],
+    ],
+  },
+  resets: {
+    "assets/css/app.css": String.raw`
+      @theme { --radius-early: 1px; --text-early: 1rem; --blur-early: 1px; --shadow-kept: 0 0 red; }
+      @theme {
+        --radius-*: initial;
+        --text-\*: initial;
+        --blur-early: initial;
+        --radius-late: 1px;
+      }`,
+    classes: [
+      ["rounded-early", "rounded-full"],
+      ["rounded-lg", "rounded-full"],
+      ["rounded-late", "rounded-full"],
+      ["text-early", "text-[1px]"],
+      ["text-lg", "text-[1px]"],
+      ["blur-early", "blur-none"],
+      ["blur-lg", "blur-none"],
+      ["shadow-kept", "shadow-none"],
+    ],
+  },
   "Elixir dependencies": {
     "assets/css/app.css": `
       @import "my_ui/assets/theme.css";

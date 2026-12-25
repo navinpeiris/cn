@@ -93,6 +93,18 @@ The stylesheet is read at compile time, along with everything it imports. When a
 change, only this one module recompiles, not the modules that import it. Nothing is read at runtime. If
 you build in Docker, copy your stylesheets and install your npm packages before running `mix compile`.
 
+It reads `--animate-*`, `--aspect-*`, `--blur-*`, `--breakpoint-*`, `--container-*`, `--drop-shadow-*`,
+`--ease-*`, `--font-weight-*`, `--inset-shadow-*`, `--leading-*`, `--perspective-*`, `--radius-*`,
+`--shadow-*`, `--spacing-*`, `--text-*`, `--text-shadow-*` and `--tracking-*`. Tailwind makes classes from
+a few others that tailwind-merge has no scale for, such as `--zoom-*`, `--tab-size-*` and `--columns-*`.
+Add those names yourself:
+
+```elixir
+use Cn,
+  css: "assets/css/app.css",
+  extend: [class_groups: [columns: [columns: ["news"]]]]
+```
+
 You can also set a Tailwind prefix, or add and replace class groups:
 
 ```elixir
@@ -166,7 +178,7 @@ from running the JavaScript libraries and Tailwind's own compiler, and CI regene
 | join | Conditional joining, against clsx | 20,000 |
 | bounds | Very long lists, a group with 100 conflicts, every order of eight variants | 40,323 |
 | *added here:* numbers, arbitrary values, adversarial | JavaScript number parsing, every arbitrary value type on every utility that has to tell them apart, malformed classes with quotes, escapes and unbalanced brackets | 39,528 |
-| *added here:* themes | Which classes Tailwind 4.3.5 creates from a stylesheet: imports and packages | 26 |
+| *added here:* themes | Which classes Tailwind 4.3.5 creates from a stylesheet: imports, packages, decimal names and resets | 43 |
 
 Four parts of the original don't apply here, because they test things this library doesn't have: the
 command line tool, the bundler plugins, the encoding of its generated tables, and stylesheet discovery.

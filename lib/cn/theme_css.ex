@@ -16,7 +16,7 @@ defmodule Cn.ThemeCss do
     scales = trees |> Enum.reject(&imported_by_another?(&1, trees)) |> Enum.map(&scales/1)
 
     resets = scales |> Enum.flat_map(& &1.resets) |> Enum.uniq()
-    names = Enum.reduce(scales, [], &merge_names(&2, &1.names))
+    names = scales |> Enum.reduce([], &merge_names(&2, &1.names)) |> Enum.map(&with_dots/1)
     numeric_spacing? = Enum.any?(scales, & &1.spacing?)
 
     override =
@@ -29,6 +29,10 @@ defmodule Cn.ThemeCss do
     {[extend: [theme: extend], override: [theme: override]],
      trees |> Enum.flat_map(& &1.files) |> Enum.uniq()}
   end
+
+  # `--spacing-1_5` is how a theme names `p-1.5`.
+  defp with_dots({scale, names}),
+    do: {scale, names |> Enum.flat_map(&[&1, String.replace(&1, "_", ".")]) |> Enum.uniq()}
 
   # Tailwind keeps `p-px` through a spacing reset, and a later `--spacing` brings back `p-4`.
   defp kept_after_reset("spacing", true), do: ["px", :number]
@@ -124,7 +128,10 @@ defmodule Cn.ThemeCss do
   defp read_token([token], {text, blocks, declarations}) when token in [";", "}"] do
     declarations =
       with [true | _] <- blocks, [property, value] <- String.split(text, ":", parts: 2) do
-        [{String.trim(property), String.trim(value)} | declarations]
+        [
+          {property |> String.trim() |> String.replace("\\", ""), String.trim(value)}
+          | declarations
+        ]
       else
         _ -> declarations
       end
