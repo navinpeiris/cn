@@ -1,0 +1,220 @@
+defmodule Cn.ThemeCss do
+  @moduledoc false
+
+  # Longest first, so `--text-shadow-x` is a text shadow. `--color-*` and `--font-*` are left
+  # out because the default configuration already accepts any name on those scales.
+  @scales ~w(inset-shadow drop-shadow text-shadow font-weight perspective breakpoint container
+             tracking spacing leading animate radius shadow aspect blur ease text)
+
+  def read(paths) do
+    trees = Enum.map(paths, &read_tree/1)
+    scales = trees |> Enum.reject(&imported_by_another?(&1, trees)) |> Enum.map(&scales/1)
+
+    resets = scales |> Enum.flat_map(& &1.resets) |> Enum.uniq()
+    names = Enum.reduce(scales, [], &merge_names(&2, &1.names))
+    numeric_spacing? = Enum.any?(scales, & &1.spacing?)
+
+    override =
+      for scale <- resets do
+        {scale, kept_after_reset(scale, numeric_spacing?) ++ names_in(names, scale)}
+      end
+
+    extend = Enum.reject(names, fn {scale, _names} -> scale in resets end)
+
+    {[extend: [theme: extend], override: [theme: override]],
+     trees |> Enum.flat_map(& &1.files) |> Enum.uniq()}
+  end
+
+  # Tailwind keeps `p-px` through a spacing reset, and a later `--spacing` brings back `p-4`.
+  defp kept_after_reset("spacing", true), do: ["px", :number]
+  defp kept_after_reset("spacing", false), do: ["px"]
+  defp kept_after_reset(_scale, _numeric_spacing?), do: []
+
+  defp merge_names(names, more) do
+    Enum.reduce(more, names, fn {scale, added}, names ->
+      List.keystore(names, scale, 0, {scale, Enum.uniq(names_in(names, scale) ++ added)})
+    end)
+  end
+
+  defp names_in(names, scale), do: names |> List.keyfind(scale, 0, {scale, []}) |> elem(1)
+
+  defp imported_by_another?(%{files: [entry | _]} = tree, trees) do
+    Enum.any?(trees, fn %{files: [other_entry | _] = files} ->
+      other_entry != entry and entry in files and other_entry not in tree.files
+    end)
+  end
+
+  defp read_tree(path) do
+    entry = Path.expand(path)
+    {files, declarations} = visit(entry, entry, {[], []})
+    %{files: Enum.reverse(files), declarations: declarations}
+  end
+
+  defp visit(path, entry, {files, declarations} = acc) do
+    if path in files do
+      acc
+    else
+      css = path |> read_css!(entry) |> strip_comments()
+
+      {files, declarations} =
+        ~r/@import\s+(?:url\(\s*)?["']([^"']+)["']/
+        |> Regex.scan(css, capture: :all_but_first)
+        |> Enum.flat_map(fn [import] -> import |> resolve_import(path) |> List.wrap() end)
+        |> Enum.reduce({[path | files], declarations}, &visit(&1, entry, &2))
+
+      {files, declarations ++ theme_declarations(css)}
+    end
+  end
+
+  defp read_css!(path, entry) do
+    case File.read(path) do
+      {:ok, css} ->
+        css
+
+      {:error, reason} ->
+        source = if path == entry, do: path, else: "#{path} (imported from #{entry})"
+        raise ArgumentError, "cannot read css #{source}: #{:file.format_error(reason)}"
+    end
+  end
+
+  defp strip_comments(css) do
+    Regex.replace(
+      ~r{("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')|/\*[\s\S]*?(?:\*/|$)},
+      css,
+      fn _match, string -> string end
+    )
+  end
+
+  defp theme_declarations(css) do
+    ~r/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[{};]|[^"'{};]+/
+    |> Regex.scan(css)
+    |> Enum.reduce({"", [], []}, &read_token/2)
+    |> elem(2)
+    |> Enum.reverse()
+  end
+
+  defp read_token(["{"], {text, blocks, declarations}),
+    do: {"", [String.trim(text) =~ ~r/^@theme\b/ | blocks], declarations}
+
+  defp read_token([token], {text, blocks, declarations}) when token in [";", "}"] do
+    declarations =
+      with [true | _] <- blocks, [property, value] <- String.split(text, ":", parts: 2) do
+        [{String.trim(property), String.trim(value)} | declarations]
+      else
+        _ -> declarations
+      end
+
+    {"", if(token == "}", do: Enum.drop(blocks, 1), else: blocks), declarations}
+  end
+
+  defp read_token([token], {text, blocks, declarations}),
+    do: {text <> token, blocks, declarations}
+
+  defp scales(tree) do
+    Enum.reduce(tree.declarations, %{names: [], resets: [], spacing?: false}, &declare/2)
+  end
+
+  defp declare({"--*", "initial"}, _acc), do: %{names: [], resets: @scales, spacing?: false}
+  defp declare({"--spacing", value}, acc), do: %{acc | spacing?: value != "initial"}
+
+  defp declare({property, value}, acc) do
+    with scale when scale != nil <- Enum.find(@scales, &String.starts_with?(property, "--#{&1}-")),
+         name = String.replace_prefix(property, "--#{scale}-", ""),
+         false <- name == "" or String.contains?(name, "--") do
+      declare(scale, name, value, acc)
+    else
+      _ -> acc
+    end
+  end
+
+  defp declare(scale, "*", "initial", acc) do
+    %{
+      names: List.keydelete(acc.names, scale, 0),
+      resets: [scale | acc.resets],
+      spacing?: acc.spacing? and scale != "spacing"
+    }
+  end
+
+  defp declare(_scale, "*", _value, acc), do: acc
+
+  defp declare(scale, name, "initial", acc) do
+    names = List.delete(names_in(acc.names, scale), name)
+    %{acc | names: List.keystore(acc.names, scale, 0, {scale, names})}
+  end
+
+  defp declare(scale, name, _value, acc),
+    do: %{acc | names: merge_names(acc.names, [{scale, [name]}])}
+
+  defp resolve_import("." <> _ = import, from), do: Path.expand(import, Path.dirname(from))
+
+  defp resolve_import(import, from) do
+    case Regex.run(~r/^((?:@[\w.-]+\/)?[\w.-]+)(\/.*)?$/, import, capture: :all_but_first) do
+      ["tailwindcss" | _] -> nil
+      [name | subpath] -> resolve_package(name, Enum.join(subpath), Path.dirname(from))
+      nil -> nil
+    end
+  end
+
+  defp resolve_package(name, subpath, directory) do
+    root = Path.join([directory, "node_modules", name])
+
+    case File.read(Path.join(root, "package.json")) do
+      {:ok, json} -> json |> JSON.decode!() |> package_file(root, subpath)
+      _ when directory == "/" -> nil
+      _ -> resolve_package(name, subpath, Path.dirname(directory))
+    end
+  end
+
+  defp package_file(%{"exports" => exports}, root, subpath) do
+    target = export_target(exports, "." <> subpath)
+    if target, do: existing_file(Path.expand(target, root))
+  end
+
+  defp package_file(package, root, subpath) do
+    path = if subpath == "", do: package["style"] || "index.css", else: subpath
+    path = Path.join(root, path)
+    existing_file(path) || existing_file(path <> ".css")
+  end
+
+  defp existing_file(path), do: if(File.regular?(path), do: path)
+
+  defp export_target(exports, subpath) do
+    if is_map(exports) and Enum.any?(exports, fn {key, _} -> String.starts_with?(key, ".") end) do
+      export_condition(exports[subpath]) || export_pattern(exports, subpath)
+    else
+      if subpath == ".", do: export_condition(exports)
+    end
+  end
+
+  defp export_pattern(exports, subpath) do
+    exports
+    |> Enum.flat_map(fn {key, target} ->
+      with [prefix, suffix] <- String.split(key, "*"),
+           true <- String.starts_with?(subpath, prefix) and String.ends_with?(subpath, suffix),
+           size when size >= 0 <- byte_size(subpath) - byte_size(prefix) - byte_size(suffix) do
+        [{byte_size(prefix), binary_part(subpath, byte_size(prefix), size), target}]
+      else
+        _ -> []
+      end
+    end)
+    |> Enum.max_by(fn {prefix_size, _match, _target} -> prefix_size end, fn -> nil end)
+    |> case do
+      {_prefix_size, match, target} ->
+        path = export_condition(target)
+        path && String.replace(path, "*", match)
+
+      nil ->
+        nil
+    end
+  end
+
+  defp export_condition(target) when is_binary(target), do: target
+
+  defp export_condition(targets) when is_list(targets),
+    do: Enum.find_value(targets, &export_condition/1)
+
+  defp export_condition(%{} = conditions),
+    do: export_condition(conditions["style"]) || export_condition(conditions["default"])
+
+  defp export_condition(_target), do: nil
+end

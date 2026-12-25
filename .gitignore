@@ -1,0 +1,12 @@
+/_build/
+/cover/
+/deps/
+/doc/
+/tmp/
+/bench/_build/
+/bench/deps/
+/conformance/node_modules/
+/bench/data/
+erl_crash.dump
+*.ez
+cn-*.tar

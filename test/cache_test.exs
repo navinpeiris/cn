@@ -1,0 +1,20 @@
+defmodule Cn.CacheTest do
+  use ExUnit.Case, async: false
+
+  alias Cn.Cache
+
+  test "never holds more than its limit" do
+    for i <- 1..(Cache.max_entries() * 2) do
+      assert Cn.cn("p-1 p-#{i}") == "p-#{i}"
+      assert :ets.info(Cache, :size) <= Cache.max_entries()
+    end
+  end
+
+  test "gives concurrent callers the right results" do
+    1..20
+    |> Task.async_stream(fn _ ->
+      for i <- 1..2_000, do: assert(Cn.cn(["m-1", "m-#{i}"]) == "m-#{i}")
+    end)
+    |> Stream.run()
+  end
+end
