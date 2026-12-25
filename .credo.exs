@@ -25,11 +25,7 @@
             {Credo.Check.Warning.MapGetUnsafePass, []},
             {Credo.Check.Warning.MixEnv, []}
           ] ++
-            Rbtz.CredoChecks.all_replacing([
-              {Rbtz.CredoChecks.Design.NoSpecs, false},
-              # rbtz_credo_checks 0.11.0 crashes on `__MODULE__.Name.function()` calls.
-              {Rbtz.CredoChecks.Readability.PreferSelectorModuleAttributes, false}
-            ])
+            Rbtz.CredoChecks.all_replacing([{Rbtz.CredoChecks.Design.NoSpecs, false}])
       }
     }
   ]

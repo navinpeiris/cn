@@ -12,10 +12,11 @@ defmodule Cn.CacheTest do
 
   test "gives concurrent callers the right results" do
     1..20
-    |> Task.async_stream(fn _ ->
-      for i <- 1..2_000, do: assert(Cn.cn(["m-1", "m-#{i}"]) == "m-#{i}")
-    end)
-    |> Stream.run()
+    |> Task.async_stream(
+      fn _ -> for i <- 1..2_000, do: assert(Cn.cn(["m-1", "m-#{i}"]) == "m-#{i}") end,
+      on_timeout: :kill_task
+    )
+    |> Enum.each(&assert({:ok, _} = &1))
   end
 
   test "keeps only the classes, not the conditions or the text they were cut from" do

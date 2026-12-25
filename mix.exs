@@ -36,7 +36,7 @@ defmodule Cn.MixProject do
     [
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false},
-      {:rbtz_credo_checks, "~> 0.11", only: [:dev, :test], runtime: false}
+      {:rbtz_credo_checks, "~> 0.12", only: [:dev, :test], runtime: false}
     ]
   end
 
