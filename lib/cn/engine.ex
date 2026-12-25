@@ -4,9 +4,7 @@ defmodule Cn.Engine do
   alias Cn.Cache
   alias Cn.Validators
 
-  def cn(input, tables) do
-    Cache.fetch({tables.id, input}, fn -> input |> join() |> merge(tables) end)
-  end
+  def cn(input, tables), do: Cache.fetch(tables.id, join(input), &merge(&1, tables))
 
   def join(input), do: input |> join([]) |> IO.iodata_to_binary()
 

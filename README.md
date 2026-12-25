@@ -10,7 +10,7 @@ Cn.cn(["px-2 py-1 bg-red-500 hover:bg-red-700", "p-3 bg-blue-500"])
 - **Correct for Tailwind CSS v4.** Output matches
   [tailwind-merge](https://github.com/dcastil/tailwind-merge) 3.7.3 on every one of 117,040
   distinct `cn()` calls recorded from 58 open source projects.
-- **Fast.** About 0.16 µs for a call it has seen before and 4 µs for one it hasn't. See the
+- **Fast.** About 0.10 µs for a call it has seen before and 4 µs for one it hasn't. See the
   [benchmarks](#benchmarks).
 - **Knows your theme.** Point it at your stylesheet and it reads the names in your `@theme` blocks.
 - **No runtime dependencies**, no configuration needed, nothing to add to your supervision tree.
@@ -114,9 +114,9 @@ See `Cn.Config` for every option.
    anything.
 2. Classes are read from last to first. Each is split into modifiers and a base, the tree finds its
    group, and it's dropped if a later class already claimed that group for the same modifiers.
-3. Results are cached in ETS under the list you passed in, so a repeated call skips even the join.
-   The cache holds 8,192 results, takes a few megabytes at most for typical classes, and is emptied
-   when it fills up.
+3. Results are cached in ETS under the joined classes, so a repeated call only has to join them. The
+   cache holds 8,192 results, takes a few megabytes at most for typical classes, and is emptied when
+   it fills up. The conditions you pass are never stored.
 
 ## Benchmarks
 
@@ -125,7 +125,7 @@ open source projects, on an Apple M4 Max with Elixir 1.20.5 and OTP 29.
 
 | Library | New call | Repeated call | Calls per second, 16 processes | Wrong of 5,000 |
 |---|--:|--:|--:|--:|
-| **cn 0.1.0** | **4.2 µs** | **0.16 µs** | **12,470,000** | **0** |
+| **cn 0.1.0** | **4.2 µs** | **0.10 µs** | **16,600,000** | **0** |
 | [tw_merge] 0.1.1 | 313 µs | 16.1 µs | 516,000 | 30 (10 raise) |
 | [tailwind_combine] 0.4.0 | 18.0 µs | 14.2 µs | 670,000 | 87 |
 | [tailwind_merge] 0.1.0 | 13.0 µs | 11.1 µs | 869,000 | 221 |
@@ -144,8 +144,11 @@ app that overrides classes often. twix isn't timed, because raising is quicker t
 
 ```sh
 (cd conformance && npm ci)
-cd bench && node prepare.mjs && mix deps.get && mix run run.exs 2>/dev/null
+cd bench && node prepare.mjs && mix deps.get && mix compile
+mix run run.exs 2>/dev/null
 ```
+
+The last line hides the deprecation warnings twix prints on every call.
 
 ## Conformance
 

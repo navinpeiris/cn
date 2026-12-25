@@ -17,4 +17,18 @@ defmodule Cn.CacheTest do
     end)
     |> Stream.run()
   end
+
+  test "keeps only the classes, not the conditions or the text they were cut from" do
+    page = String.duplicate("rounded-md ", 10_000)
+    classes = binary_part(page, 0, 99)
+
+    assert Cn.cn([classes, {"flex", %{token: "secret"}}]) == "rounded-md flex"
+
+    entries = :ets.tab2list(Cache)
+    refute inspect(entries, limit: :infinity) =~ "secret"
+
+    for {{_id, classes}, result} <- entries, binary <- [classes, result] do
+      assert :binary.referenced_byte_size(binary) < 10_000
+    end
+  end
 end

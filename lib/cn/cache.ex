@@ -7,16 +7,17 @@ defmodule Cn.Cache do
 
   def create, do: :ets.new(__MODULE__, [:named_table, :public, :set, read_concurrency: true])
 
-  def fetch(key, fun) do
-    case :ets.lookup(__MODULE__, key) do
-      [{_key, value}] ->
-        value
+  def fetch(id, classes, merge) do
+    case :ets.lookup(__MODULE__, {id, classes}) do
+      [{_key, result}] ->
+        result
 
       [] ->
-        value = fun.()
+        classes = :binary.copy(classes)
+        result = merge.(classes)
         if :ets.info(__MODULE__, :size) >= @max_entries, do: :ets.delete_all_objects(__MODULE__)
-        :ets.insert(__MODULE__, {key, value})
-        value
+        :ets.insert(__MODULE__, {{id, classes}, result})
+        result
     end
   end
 end

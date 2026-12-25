@@ -60,7 +60,7 @@ Its ideas shaped this library, but the BEAM isn't V8, and some of them don't car
 | Check values by scanning characters instead of running regexes | Adopted for the common checks. Regexes remain for lengths, colors, shadows and images in square brackets |
 | Read theme names from your stylesheet | Adopted, at compile time |
 | Test against tailwind-merge's real output | Adopted, suites included |
-| Cache by argument identity | Adapted. Terms have no identity on the BEAM, so results are stored under the whole argument list |
+| Cache by argument identity | Adapted. Terms have no identity on the BEAM, so results are stored under the joined classes |
 | Encode the rules in typed arrays | Skipped. Tuples and maps are already compact, and there are no mutable arrays to scan |
 | Predict the next call from the last one | Skipped. It relies on one thread rendering in a steady order, and here every process renders at once |
 | Admit results to the cache only once they've been seen twice | Skipped. Merging costs a few microseconds, so an unneeded entry is cheap |
