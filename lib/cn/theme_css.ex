@@ -118,13 +118,12 @@ defmodule Cn.ThemeCss do
   defp declare({"--spacing", value}, acc), do: %{acc | spacing?: value != "initial"}
 
   defp declare({property, value}, acc) do
-    with scale when scale != nil <- Enum.find(@scales, &String.starts_with?(property, "--#{&1}-")),
-         name = String.replace_prefix(property, "--#{scale}-", ""),
-         false <- name == "" or String.contains?(name, "--") do
-      declare(scale, name, value, acc)
-    else
-      _ -> acc
-    end
+    scale = Enum.find(@scales, &String.starts_with?(property, "--#{&1}-"))
+    name = String.replace_prefix(property, "--#{scale}-", "")
+
+    if scale == nil or name == "" or String.contains?(name, "--"),
+      do: acc,
+      else: declare(scale, name, value, acc)
   end
 
   defp declare(scale, "*", "initial", acc) do
