@@ -185,6 +185,15 @@ defmodule Cn.ThemeCssTest do
     refute "nope" in theme(dir, css)["radius"]
   end
 
+  test "a stylesheet can embed a large file", %{tmp_dir: dir} do
+    font = String.duplicate("d09GMgABAAAA", 420_000)
+
+    css =
+      "@theme {\n  --font-x: url(\"data:font/woff2;base64,#{font}\");\n  --text-after: 1rem;\n}"
+
+    assert "after" in theme(dir, css)["text"]
+  end
+
   test "an import that can't be found warns, and is watched until it's installed", %{tmp_dir: dir} do
     write(dir, %{
       "node_modules/broken/package.json" => ~S({"exports": {".": "./missing.css"}}),

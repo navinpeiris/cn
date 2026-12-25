@@ -174,7 +174,7 @@ from running the JavaScript libraries and Tailwind's own compiler, and CI regene
 | fuzz | Random classes built from Tailwind's grammar | 20,000 (300,000 in CI) |
 | logical, default-config | Hand-written expectations of which utilities replace, refine or sit alongside each other | 1,909 |
 | custom-config | Extending, overriding, prefixes and custom validators | 5,057 |
-| theme-css | Reading `@theme` blocks, imports, packages, resets and errors | 36 merges and 15 tests |
+| theme-css | Reading `@theme` blocks, imports, packages, resets and errors | 36 merges and 16 tests |
 | join | Conditional joining, against clsx | 20,000 |
 | bounds | Very long lists, a group with 100 conflicts, every order of eight variants | 40,323 |
 | *added here:* numbers, arbitrary values, adversarial | JavaScript number parsing, every arbitrary value type on every utility that has to tell them apart, malformed classes with quotes, escapes and unbalanced brackets | 39,528 |

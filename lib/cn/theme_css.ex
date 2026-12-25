@@ -108,14 +108,14 @@ defmodule Cn.ThemeCss do
 
   defp strip_comments(css) do
     Regex.replace(
-      ~r{("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')|/\*[\s\S]*?(?:\*/|$)},
+      ~r{("(?:[^"\\]++|\\[\s\S])*+"|'(?:[^'\\]++|\\[\s\S])*+')|/\*[\s\S]*?(?:\*/|$)},
       css,
       fn _match, string -> string end
     )
   end
 
   defp theme_declarations(css) do
-    ~r/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[{};]|[^"'{};]+/
+    ~r/"(?:[^"\\]++|\\[\s\S])*+"|'(?:[^'\\]++|\\[\s\S])*+'|[{};]|[^"'{};]+/
     |> Regex.scan(css)
     |> Enum.reduce({"", [], []}, &read_token/2)
     |> elem(2)
