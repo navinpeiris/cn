@@ -1,8 +1,7 @@
 [
   inputs: [
-    "{mix,.formatter,.credo}.exs",
+    "{mix,.formatter}.exs",
     "{lib,test}/**/*.{ex,exs}",
-    "bench/{mix,*}.exs",
-    "bench/lib/**/*.ex"
+    "bench/{mix,run}.exs"
   ]
 ]
