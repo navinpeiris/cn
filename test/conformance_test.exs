@@ -44,7 +44,7 @@ defmodule Cn.ConformanceTest do
   test "cached results equal fresh ones" do
     cases = "fuzz" |> load() |> Enum.take(3000)
     for _ <- 1..2, do: assert_merges(cases, &Cn.cn/1)
-    assert_merges(cases, &Cn.cn(String.split(&1, " ")))
+    assert_merges(cases, &(&1 |> String.split(" ") |> Cn.cn()))
   end
 
   test "join: matches clsx" do

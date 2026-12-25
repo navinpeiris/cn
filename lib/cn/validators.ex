@@ -7,13 +7,35 @@ defmodule Cn.Validators do
   @weight ~w(number weight)
   @tshirt_sizes ~w(xs sm md lg xl)
 
-  @names ~w(any any_non_arbitrary fraction number integer percent tshirt_size named_container_query
-            arbitrary_value arbitrary_length arbitrary_number arbitrary_weight arbitrary_family_name
-            arbitrary_position arbitrary_mask_position arbitrary_size arbitrary_image arbitrary_shadow
-            arbitrary_variable arbitrary_variable_length arbitrary_variable_family_name
-            arbitrary_variable_position arbitrary_variable_mask_position arbitrary_variable_size
-            arbitrary_variable_image
-            arbitrary_variable_shadow arbitrary_variable_weight)a
+  @names ~w(
+    any
+    any_non_arbitrary
+    fraction
+    number
+    integer
+    percent
+    tshirt_size
+    named_container_query
+    arbitrary_value
+    arbitrary_length
+    arbitrary_number
+    arbitrary_weight
+    arbitrary_family_name
+    arbitrary_position
+    arbitrary_mask_position
+    arbitrary_size
+    arbitrary_image
+    arbitrary_shadow
+    arbitrary_variable
+    arbitrary_variable_length
+    arbitrary_variable_family_name
+    arbitrary_variable_position
+    arbitrary_variable_mask_position
+    arbitrary_variable_size
+    arbitrary_variable_image
+    arbitrary_variable_shadow
+    arbitrary_variable_weight
+  )a
 
   def names, do: @names
 

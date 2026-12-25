@@ -126,7 +126,7 @@ defmodule Cn.Config do
   def build(options) do
     {css, options} = Keyword.pop(options, :css, [])
     {config, options} = Keyword.pop_lazy(options, :config, &default/0)
-    {theme, css_files} = ThemeCss.read(List.wrap(css))
+    {theme, css_files} = css |> List.wrap() |> ThemeCss.read()
 
     {config |> merge(theme) |> merge(options) |> compile(), css_files}
   end

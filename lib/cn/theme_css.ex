@@ -3,8 +3,25 @@ defmodule Cn.ThemeCss do
 
   # Longest first, so `--text-shadow-x` is a text shadow. `--color-*` and `--font-*` are left
   # out because the default configuration already accepts any name on those scales.
-  @scales ~w(inset-shadow drop-shadow text-shadow font-weight perspective breakpoint container
-             tracking spacing leading animate radius shadow aspect blur ease text)
+  @scales ~w(
+    inset-shadow
+    drop-shadow
+    text-shadow
+    font-weight
+    perspective
+    breakpoint
+    container
+    tracking
+    spacing
+    leading
+    animate
+    radius
+    shadow
+    aspect
+    blur
+    ease
+    text
+  )
 
   # Phoenix writes `phoenix-colocated` while the app compiles, so it may not exist yet.
   @without_names ~w(tailwindcss phoenix-colocated)
@@ -169,7 +186,7 @@ defmodule Cn.ThemeCss do
   defp declare(_scale, "*", _value, acc), do: acc
 
   defp declare(scale, name, "initial", acc) do
-    names = List.delete(names_in(acc.names, scale), name)
+    names = acc.names |> names_in(scale) |> List.delete(name)
     %{acc | names: List.keystore(acc.names, scale, 0, {scale, names})}
   end
 
@@ -221,7 +238,7 @@ defmodule Cn.ThemeCss do
   end
 
   defp read_package(root) do
-    case File.read(Path.join(root, "package.json")) do
+    case root |> Path.join("package.json") |> File.read() do
       {:ok, json} -> JSON.decode!(json)
       {:error, _reason} -> %{}
     end
