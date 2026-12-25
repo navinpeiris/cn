@@ -52,6 +52,21 @@ defmodule Cn.ConformanceTest do
     assert_merges(cases, &Cn.join/1)
   end
 
+  for {name, _theme} <- load("themes") do
+    @tag :tmp_dir
+    test "theme: reads #{name} the way Tailwind does", %{tmp_dir: dir} do
+      %{"files" => files, "classes" => classes} = load("themes")[unquote(name)]
+      write(dir, files)
+      {tables, _files} = Config.build(css: Path.join(dir, "assets/css/app.css"))
+
+      recognised =
+        for [class, other, _exists?] <- classes,
+            do: [class, other, Engine.merge("#{class} #{other}", tables) == other]
+
+      assert recognised == classes
+    end
+  end
+
   defp to_classes(%{"pairs" => pairs}), do: Enum.map(pairs, &List.to_tuple/1)
   defp to_classes(list) when is_list(list), do: Enum.map(list, &to_classes/1)
   defp to_classes(value), do: value

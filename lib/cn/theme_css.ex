@@ -6,6 +6,9 @@ defmodule Cn.ThemeCss do
   @scales ~w(inset-shadow drop-shadow text-shadow font-weight perspective breakpoint container
              tracking spacing leading animate radius shadow aspect blur ease text)
 
+  # Phoenix writes `phoenix-colocated` while the app compiles, so it may not exist yet.
+  @without_names ~w(tailwindcss phoenix-colocated)
+
   def scales, do: @scales
 
   def read(paths) do
@@ -59,12 +62,32 @@ defmodule Cn.ThemeCss do
       css = path |> read_css!(entry) |> strip_comments()
 
       {files, declarations} =
-        ~r/@import\s+(?:url\(\s*)?["']([^"']+)["']/
+        ~r/@import\s+["']([^"']+)["']/
         |> Regex.scan(css, capture: :all_but_first)
-        |> Enum.flat_map(fn [import] -> import |> resolve_import(path) |> List.wrap() end)
-        |> Enum.reduce({[path | files], declarations}, &visit(&1, entry, &2))
+        |> Enum.reduce({[path | files], declarations}, fn [import], acc ->
+          follow(import, path, entry, acc)
+        end)
 
       {files, declarations ++ theme_declarations(css)}
+    end
+  end
+
+  defp follow(import, from, entry, {files, declarations} = acc) do
+    case resolve(import, from) do
+      :skip ->
+        acc
+
+      {:missing, locations} ->
+        IO.warn(
+          "cannot find #{inspect(import)}, imported from #{Path.relative_to_cwd(from)}, " <>
+            "so cn won't know the names in its @theme blocks",
+          []
+        )
+
+        {locations ++ files, declarations}
+
+      path ->
+        visit(path, entry, acc)
     end
   end
 
@@ -146,38 +169,59 @@ defmodule Cn.ThemeCss do
   defp declare(scale, name, _value, acc),
     do: %{acc | names: merge_names(acc.names, [{scale, [name]}])}
 
-  defp resolve_import("." <> _ = import, from), do: Path.expand(import, Path.dirname(from))
+  defp resolve(<<first, _rest::binary>> = import, from) when first in [?., ?/] do
+    path = Path.expand(import, Path.dirname(from))
+    find_file(path) || path
+  end
 
-  defp resolve_import(import, from) do
-    case Regex.run(~r/^((?:@[\w.-]+\/)?[\w.-]+)(\/.*)?$/, import, capture: :all_but_first) do
-      ["tailwindcss" | _] -> nil
-      [name | subpath] -> resolve_package(name, Enum.join(subpath), Path.dirname(from))
-      nil -> nil
-    end
+  defp resolve(import, from) do
+    [name | subpath] =
+      Regex.run(~r{^((?:@[^/]*/)?[^/]+)(/.*)?$}, import, capture: :all_but_first)
+
+    if name in @without_names or import =~ ~r{^(data:|https?://)},
+      do: :skip,
+      else: resolve_package(name, Enum.join(subpath), Path.dirname(from))
   end
 
   defp resolve_package(name, subpath, directory) do
-    root = Path.join([directory, "node_modules", name])
+    locations =
+      for folder <- ["node_modules", "deps"],
+          ancestor <- ancestors(directory),
+          do: Path.join([ancestor, folder, name])
 
-    case File.read(Path.join(root, "package.json")) do
-      {:ok, json} -> json |> JSON.decode!() |> package_file(root, subpath)
-      _ when directory == "/" -> nil
-      _ -> resolve_package(name, subpath, Path.dirname(directory))
+    Enum.find_value(locations, {:missing, locations}, &package_file(&1, subpath))
+  end
+
+  defp ancestors(directory) do
+    case Path.dirname(directory) do
+      ^directory -> [directory]
+      parent -> [directory | ancestors(parent)]
     end
   end
 
-  defp package_file(%{"exports" => exports}, root, subpath) do
-    target = export_target(exports, "." <> subpath)
-    if target, do: existing_file(Path.expand(target, root))
+  defp package_file(root, subpath) do
+    case read_package(root) do
+      %{"exports" => exports} ->
+        target = export_target(exports, "." <> subpath)
+        target && find_file(Path.expand(target, root))
+
+      %{"style" => style} when subpath == "" ->
+        find_file(Path.join(root, style))
+
+      _ ->
+        find_file(root <> subpath)
+    end
   end
 
-  defp package_file(package, root, subpath) do
-    path = if subpath == "", do: package["style"] || "index.css", else: subpath
-    path = Path.join(root, path)
-    existing_file(path) || existing_file(path <> ".css")
+  defp read_package(root) do
+    case File.read(Path.join(root, "package.json")) do
+      {:ok, json} -> JSON.decode!(json)
+      {:error, _reason} -> %{}
+    end
   end
 
-  defp existing_file(path), do: if(File.regular?(path), do: path)
+  defp find_file(path),
+    do: Enum.find([path, path <> ".css", Path.join(path, "index.css")], &File.regular?/1)
 
   defp export_target(exports, subpath) do
     if is_map(exports) and Enum.any?(exports, fn {key, _} -> String.starts_with?(key, ".") end) do

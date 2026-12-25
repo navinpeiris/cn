@@ -6,7 +6,9 @@
     "generate": "node vendor-config.mjs && node generate.mjs"
   },
   "dependencies": {
+    "@tailwindcss/node": "4.3.5",
     "clsx": "2.1.1",
-    "tailwind-merge": "3.7.3"
+    "tailwind-merge": "3.7.3",
+    "tailwindcss": "4.3.5"
   }
 }

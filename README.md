@@ -91,7 +91,7 @@ cn("shadow-panel shadow-sm")
 
 The stylesheet is read at compile time, along with everything it imports. When any of those files
 change, only this one module recompiles, not the modules that import it. Nothing is read at runtime. If
-you build in Docker, copy your stylesheets before running `mix compile`.
+you build in Docker, copy your stylesheets and install your npm packages before running `mix compile`.
 
 You can also set a Tailwind prefix, or add and replace class groups:
 
@@ -154,7 +154,7 @@ The last line hides the deprecation warnings twix prints on every call.
 
 The test suite carries over the acceptance tests of
 [shadcn-ui/cn](https://github.com/shadcn-ui/cn/tree/main/packages/conformance). Expected results come
-from running the JavaScript libraries, and CI regenerates them on every push.
+from running the JavaScript libraries and Tailwind's own compiler, and CI regenerates them on every push.
 
 | Suite | What it checks | Cases |
 |---|---|--:|
@@ -166,6 +166,7 @@ from running the JavaScript libraries, and CI regenerates them on every push.
 | join | Conditional joining, against clsx | 20,000 |
 | bounds | Very long lists, a group with 100 conflicts, every order of eight variants | 40,323 |
 | *added here:* numbers, arbitrary values, adversarial | JavaScript number parsing, every arbitrary value type on every utility that has to tell them apart, malformed classes with quotes, escapes and unbalanced brackets | 39,528 |
+| *added here:* themes | Which classes Tailwind 4.3.5 creates from a stylesheet: imports and packages | 26 |
 
 Four parts of the original don't apply here, because they test things this library doesn't have: the
 command line tool, the bundler plugins, the encoding of its generated tables, and stylesheet discovery.

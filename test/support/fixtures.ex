@@ -11,6 +11,14 @@ defmodule Cn.Fixtures do
     |> JSON.decode!()
   end
 
+  def write(dir, files) do
+    for {name, contents} <- files do
+      path = Path.join(dir, name)
+      path |> Path.dirname() |> File.mkdir_p!()
+      File.write!(path, contents)
+    end
+  end
+
   def assert_merges(cases, merge) do
     mismatches =
       for [input, expected] <- cases, (actual = merge.(input)) != expected do

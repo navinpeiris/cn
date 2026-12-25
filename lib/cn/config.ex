@@ -19,7 +19,8 @@ defmodule Cn.Config do
 
     * `:css` - a Tailwind stylesheet, or a list of them. Names declared in its `@theme` blocks,
       such as `--radius-card`, are added to the matching theme scales, and the calling module is
-      recompiled when the stylesheet or one of its imports changes.
+      recompiled when the stylesheet or one of its imports changes. Packages are looked up in
+      `node_modules` and `deps`, and one that can't be found warns.
     * `:extend` - definitions to add to the defaults.
     * `:override` - definitions to replace the defaults with.
     * `:prefix` - the Tailwind prefix, such as `"tw"` for `tw:p-4`.

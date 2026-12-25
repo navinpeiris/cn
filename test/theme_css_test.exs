@@ -2,6 +2,7 @@ defmodule Cn.ThemeCssTest do
   use ExUnit.Case, async: true
 
   import Cn.Fixtures
+  import ExUnit.CaptureIO
 
   alias Cn.Config
   alias Cn.Engine
@@ -12,7 +13,7 @@ defmodule Cn.ThemeCssTest do
   @globals """
   @import "tailwindcss";
   @import "./theme.css" layer(theme);
-  @import url("./tokens/type.css");
+  @import "./tokens/type.css";
 
   /* --radius-legacy: 2px; a comment is not a declaration */
   @theme {
@@ -40,14 +41,6 @@ defmodule Cn.ThemeCssTest do
     }
   }
   """
-
-  defp write(dir, files) do
-    for {name, contents} <- files do
-      path = Path.join(dir, name)
-      path |> Path.dirname() |> File.mkdir_p!()
-      File.write!(path, contents)
-    end
-  end
 
   defp write_globals(dir) do
     write(dir, %{
@@ -192,71 +185,47 @@ defmodule Cn.ThemeCssTest do
     refute "nope" in theme(dir, css)["radius"]
   end
 
-  test "imports resolve the way Tailwind resolves packages", %{tmp_dir: dir} do
+  test "an import that can't be found warns, and is watched until it's installed", %{tmp_dir: dir} do
     write(dir, %{
-      "node_modules/tailwindcss/package.json" => ~S({"style": "index.css"}),
-      "node_modules/tailwindcss/index.css" => "@theme default {\n  --radius-tailwind: 1px;\n}",
-      "node_modules/tw-anim/package.json" => ~S({"exports": {
-        ".": {"style": "./dist/anim.css"},
-        "./themes/*.css": {"style": "./dist/themes/*.css"},
-        "./*": ["./dist/other/*.css"]
-      }}),
-      "node_modules/tw-anim/dist/anim.css" =>
-        "@theme inline {\n  --animate-in: enter 0.15s ease;\n  --animate-accordion-down: x;\n}",
-      "node_modules/tw-anim/dist/themes/dense.css" => "@theme {\n  --spacing-dense: 0.125rem;\n}",
-      "node_modules/tw-anim/dist/other/extra.css" => "@theme {\n  --blur-extra: 1px;\n}",
+      "node_modules/broken/package.json" => ~S({"exports": {".": "./missing.css"}}),
       "node_modules/one-export/package.json" => ~S({"exports": {"default": "./one.css"}}),
-      "node_modules/one-export/one.css" => "@theme {\n  --blur-one: 1px;\n}",
-      "node_modules/root-only/package.json" => ~S({"exports": {".": "./missing.css"}}),
-      "node_modules/@acme/ui/package.json" => ~S({"style": "styles.css"}),
-      "node_modules/@acme/ui/styles.css" => "@theme {\n  --radius-kit: 0.5rem;\n}",
-      "node_modules/@acme/ui/tokens/type.css" => "@theme {\n  --text-kit: 0.8rem;\n}",
-      "app/packages.css" => """
+      "node_modules/no-match/package.json" => ~S({"exports": {"./*.css": {"import": "./*.js"}}}),
+      "app/app.css" => """
       @import "tailwindcss";
-      @import "tw-anim";
-      @import "tw-anim/themes/dense.css";
-      @import "tw-anim/extra";
-      @import "one-export";
-      @import "one-export/missing.css";
-      @import "root-only";
-      @import "root-only/missing.css";
-      @import "@acme/ui";
-      @import "@acme/ui/tokens/type";
-      @import "@acme/ui/missing";
+      @import "tailwindcss/theme.css";
+      @import "phoenix-colocated/my_app/colocated.css";
+      @import "https://fonts.googleapis.com/css2?family=Inter";
+      @import "not-installed/theme.css";
+      @import "broken";
+      @import "one-export/other.css";
+      @import "no-match/theme.css";
+      @import "no-match/theme";
       @import "@/styles/type.css";
-      @import "not-installed";
-      @source "../dist/*.js";
-
-      @theme {
-        --text-after-source: 1rem;
-      }
+      @theme { --radius-card: 1px; }
       """
     })
 
-    css = Path.join(dir, "app/packages.css")
-    {_options, files} = ThemeCss.read([css])
+    css = Path.join(dir, "app/app.css")
 
-    assert relative(files, dir) == [
-             "app/packages.css",
-             "node_modules/tw-anim/dist/anim.css",
-             "node_modules/tw-anim/dist/themes/dense.css",
-             "node_modules/tw-anim/dist/other/extra.css",
-             "node_modules/one-export/one.css",
-             "node_modules/@acme/ui/styles.css",
-             "node_modules/@acme/ui/tokens/type.css"
-           ]
+    warnings =
+      capture_io(:stderr, fn ->
+        {[extend: [theme: [{"radius", ["card"]}]], override: _], files} = ThemeCss.read([css])
+        send(self(), files)
+      end)
 
-    theme = theme(css)
-    assert Enum.take(theme["animate"], -2) == ["in", "accordion-down"]
-    assert "dense" in theme["spacing"]
-    assert "kit" in theme["radius"]
-    refute "tailwind" in theme["radius"]
-    assert Enum.take(theme["text"], -2) == ["kit", "after-source"]
+    assert Regex.scan(~r/cannot find "(.*?)"/, warnings, capture: :all_but_first) ==
+             [
+               ["not-installed/theme.css"],
+               ["broken"],
+               ["one-export/other.css"],
+               ["no-match/theme.css"],
+               ["no-match/theme"],
+               ["@/styles/type.css"]
+             ]
 
-    cn = merger(css: css)
-    assert cn.("animate-accordion-down animate-spin") == "animate-spin"
-    assert cn.("rounded-kit rounded-lg") == "rounded-lg"
-    assert cn.("text-kit text-sm") == "text-sm"
+    assert_received [^css | locations]
+    assert Path.join(dir, "node_modules/not-installed") in locations
+    assert Path.join(dir, "app/deps/not-installed") in locations
   end
 
   test "`--*: initial` resets every scale but colors", %{tmp_dir: dir} do

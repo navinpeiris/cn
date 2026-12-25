@@ -18,6 +18,7 @@ import {
   trios,
 } from "./cases.mjs"
 import { expectations } from "./expectations.mjs"
+import { themes } from "./theme.mjs"
 
 const fixtures = new URL("../test/fixtures/", import.meta.url)
 mkdirSync(fixtures, { recursive: true })
@@ -339,3 +340,4 @@ write("bounds", bounds())
 write("expectations", explicit())
 write("custom_configs", customConfigs())
 write("joins", joins())
+write("themes", await themes())
