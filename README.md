@@ -29,12 +29,19 @@ Requires Elixir 1.18 or later.
 
 ## Usage
 
-Import `cn/1` wherever you write components. In a Phoenix app, that's `html_helpers/0` in
-`MyAppWeb`:
+Import `cn/1` once and call it everywhere. In a Phoenix app, add it to `html_helpers/0` in `MyAppWeb`,
+which every component, LiveView and template already uses:
 
 ```elixir
-import Cn, only: [cn: 1]
+defp html_helpers do
+  quote do
+    import Cn, only: [cn: 1]
+    # ...
+  end
+end
 ```
+
+`CoreComponents` doesn't use those helpers, so add the same import there.
 
 Then let callers override a component's classes:
 
@@ -66,7 +73,8 @@ end
 ### Custom themes
 
 Tailwind's own names work without any setup, and so do custom colors and fonts. For other names your
-theme adds, such as `--shadow-panel` or `--text-hero`, define a module that reads your stylesheet:
+theme adds, such as `--shadow-panel` or `--text-hero`, define a module that reads your stylesheet, and
+import that instead of `Cn`:
 
 ```elixir
 defmodule MyAppWeb.ClassNames do
@@ -75,13 +83,15 @@ end
 ```
 
 ```elixir
-MyAppWeb.ClassNames.cn("shadow-panel shadow-sm")
+import MyAppWeb.ClassNames, only: [cn: 1]
+
+cn("shadow-panel shadow-sm")
 #=> "shadow-sm"
 ```
 
-The stylesheet is read at compile time, along with everything it imports, and the module recompiles
-when any of those files change. Nothing is read at runtime. If you build in Docker, copy your
-stylesheets before running `mix compile`.
+The stylesheet is read at compile time, along with everything it imports. When any of those files
+change, only this one module recompiles, not the modules that import it. Nothing is read at runtime. If
+you build in Docker, copy your stylesheets before running `mix compile`.
 
 You can also set a Tailwind prefix, or add and replace class groups:
 

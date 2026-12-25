@@ -5,7 +5,8 @@ defmodule Cn do
       iex> Cn.cn(["px-2 py-1 bg-red-500", "p-3 bg-blue-500"])
       "p-3 bg-blue-500"
 
-  Import it wherever you write components:
+  Import it once, in the `html_helpers/0` of a Phoenix app's web module, and call `cn/1` in every
+  component and template:
 
       import Cn, only: [cn: 1]
 
@@ -26,13 +27,15 @@ defmodule Cn do
   ## Custom themes
 
   If your theme adds names Tailwind doesn't ship, such as `--shadow-panel`, define your own
-  module and point it at your stylesheet:
+  module, point it at your stylesheet, and import it instead of `Cn`:
 
       defmodule MyAppWeb.ClassNames do
         use Cn, css: "assets/css/app.css"
       end
 
-      MyAppWeb.ClassNames.cn("shadow-panel shadow-sm")
+      import MyAppWeb.ClassNames, only: [cn: 1]
+
+      cn("shadow-panel shadow-sm")
       #=> "shadow-sm"
 
   See `Cn.Config` for every option.
