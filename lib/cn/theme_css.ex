@@ -6,6 +6,8 @@ defmodule Cn.ThemeCss do
   @scales ~w(inset-shadow drop-shadow text-shadow font-weight perspective breakpoint container
              tracking spacing leading animate radius shadow aspect blur ease text)
 
+  def scales, do: @scales
+
   def read(paths) do
     trees = Enum.map(paths, &read_tree/1)
     scales = trees |> Enum.reject(&imported_by_another?(&1, trees)) |> Enum.map(&scales/1)

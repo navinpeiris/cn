@@ -10,7 +10,7 @@ defmodule Cn.Config do
           css: "assets/css/app.css",
           extend: [
             theme: [text: ["huge"]],
-            class_groups: ["font-size": [text: ["hero"]], card: ["card-sm", "card-lg"]],
+            class_groups: [font_size: [text: ["hero"]], card: ["card-sm", "card-lg"]],
             conflicting_class_groups: [card: ["shadow", "rounded"]]
           ]
       end
@@ -27,7 +27,9 @@ defmodule Cn.Config do
 
   `:extend` and `:override` accept `:theme`, `:class_groups`, `:conflicting_class_groups`,
   `:conflicting_class_group_modifiers`, `:order_sensitive_modifiers` and
-  `:postfix_lookup_class_groups`.
+  `:postfix_lookup_class_groups`. Group and scale names are tailwind-merge's, such as `font-size`, and
+  can be written with underscores. A conflict with a group that doesn't exist raises, as does a theme
+  scale no group uses.
 
   ## Definitions
 
@@ -102,7 +104,7 @@ defmodule Cn.Config do
   defp put({field, entries}, config, combine) when field in @keyed do
     Map.update!(config, field, fn current ->
       Enum.reduce(entries, current, fn {name, new}, current ->
-        name = to_string(name)
+        name = normalize(name)
         existing = current |> List.keyfind(name, 0, {name, []}) |> elem(1)
         List.keystore(current, name, 0, {name, combine.(existing, List.wrap(new))})
       end)
@@ -111,6 +113,13 @@ defmodule Cn.Config do
 
   defp put({field, values}, config, combine) when field in @lists,
     do: Map.update!(config, field, &combine.(&1, values))
+
+  defp put({field, _values}, _config, _combine) do
+    raise ArgumentError,
+          "unknown option #{inspect(field)}, expected one of #{inspect(@keyed ++ @lists)}"
+  end
+
+  defp normalize(name), do: name |> to_string() |> String.replace("_", "-")
 
   @doc false
   def build(options) do
@@ -124,34 +133,73 @@ defmodule Cn.Config do
   @doc false
   def compile(%__MODULE__{} = config) do
     group_ids =
-      config.class_groups |> Enum.with_index() |> Map.new(fn {{name, _}, id} -> {name, id} end)
+      config.class_groups
+      |> Enum.with_index()
+      |> Map.new(fn {{name, _}, id} -> {normalize(name), id} end)
 
-    theme = Map.new(config.theme)
+    theme = Map.new(config.theme, fn {scale, definitions} -> {normalize(scale), definitions} end)
+    check_scales!(theme, config)
 
     trie =
       Enum.reduce(config.class_groups, {nil, %{}, []}, fn {name, definitions}, trie ->
-        insert_all(definitions, trie, group_ids[name], theme)
+        insert_all(definitions, trie, group_ids[normalize(name)], theme)
       end)
 
     tables = %{
-      prefix: if(config.prefix not in [nil, ""], do: config.prefix <> ":"),
+      prefix: prefix(config.prefix),
       trie: validators_in_order(trie),
-      conflicts: conflicts(config.conflicting_class_groups, group_ids),
-      postfix_conflicts: conflicts(config.conflicting_class_group_modifiers, group_ids),
-      postfix_lookup: ids(config.postfix_lookup_class_groups, group_ids),
+      conflicts: conflicts(config, :conflicting_class_groups, group_ids),
+      postfix_conflicts: conflicts(config, :conflicting_class_group_modifiers, group_ids),
+      postfix_lookup:
+        ids(config.postfix_lookup_class_groups, :postfix_lookup_class_groups, group_ids),
       order_sensitive_modifiers: config.order_sensitive_modifiers
     }
 
     Map.put(tables, :id, :erlang.phash2(tables, 4_294_967_296))
   end
 
-  defp conflicts(entries, group_ids) do
-    for {name, targets} <- entries, id = group_ids[to_string(name)], into: %{} do
-      {id, ids(targets, group_ids)}
+  defp prefix(prefix) when prefix in [nil, ""], do: nil
+
+  defp prefix(prefix) do
+    if not is_binary(prefix) or String.contains?(prefix, ":") do
+      raise ArgumentError,
+            "invalid prefix #{inspect(prefix)}, expected a string without a colon, such as \"tw\""
+    end
+
+    prefix <> ":"
+  end
+
+  defp check_scales!(theme, config) do
+    used = config.class_groups |> Enum.concat(config.theme) |> used_scales() |> Enum.uniq()
+
+    for scale <- Map.keys(theme), scale not in used, scale not in ThemeCss.scales() do
+      raise ArgumentError,
+            "no class group uses the theme scale #{inspect(scale)}, expected one of #{inspect(used)}"
     end
   end
 
-  defp ids(names, group_ids), do: for(name <- names, id = group_ids[to_string(name)], do: id)
+  defp used_scales(definitions) do
+    definitions
+    |> List.wrap()
+    |> Enum.flat_map(fn
+      {:theme, scale} when is_binary(scale) -> [normalize(scale)]
+      {_prefix, definitions} -> used_scales(definitions)
+      _class_or_validator -> []
+    end)
+  end
+
+  defp conflicts(config, field, group_ids) do
+    for {name, targets} <- Map.fetch!(config, field), into: %{} do
+      {id(name, field, group_ids), ids(targets, field, group_ids)}
+    end
+  end
+
+  defp ids(names, field, group_ids), do: Enum.map(names, &id(&1, field, group_ids))
+
+  defp id(name, field, group_ids) do
+    Map.get(group_ids, normalize(name)) ||
+      raise ArgumentError, "unknown class group #{inspect(to_string(name))} in #{inspect(field)}"
+  end
 
   defp insert_all(definitions, node, id, theme),
     do: definitions |> List.wrap() |> Enum.reduce(node, &insert(&1, &2, id, theme))
@@ -162,7 +210,7 @@ defmodule Cn.Config do
     do: update(node, String.split(class, "-"), &put_elem(&1, 0, id))
 
   defp insert({:theme, scale}, node, id, theme) when is_binary(scale),
-    do: theme |> Map.get(scale, []) |> insert_all(node, id, theme)
+    do: scale |> definitions(theme) |> insert_all(node, id, theme)
 
   defp insert({prefix, definitions}, node, id, theme) do
     path = prefix |> to_string() |> String.split("-")
@@ -178,6 +226,12 @@ defmodule Cn.Config do
     end
 
     {node_id, children, [{validator, id} | validators]}
+  end
+
+  defp definitions(scale, theme) do
+    Map.get(theme, normalize(scale)) ||
+      raise ArgumentError,
+            "unknown theme scale #{inspect(scale)}, expected one of #{inspect(Map.keys(theme))}"
   end
 
   defp update(node, [], fun), do: fun.(node)

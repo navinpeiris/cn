@@ -35,7 +35,7 @@ defmodule Cn.CustomConfigTest do
     ],
     extended_fuzz: [
       extend: [
-        class_groups: @hero ++ [foo: ["foo-a", "foo-b"]],
+        class_groups: @hero ++ [foo: ["foo-a", "foo-b"], bar: []],
         conflicting_class_groups: [foo: ["bar"]],
         theme: [text: ["huge"]]
       ]
@@ -88,5 +88,69 @@ defmodule Cn.CustomConfigTest do
     assert_raise ArgumentError, ~r/unknown keys \[:extends\]/, fn ->
       Config.build(extends: [])
     end
+
+    assert_raise ArgumentError, ~r/unknown option :themes, expected one of \[:theme, /, fn ->
+      Config.build(extend: [themes: [text: ["huge"]]])
+    end
+  end
+
+  test "a misspelled class group or theme scale raises" do
+    card = [card: ["card-sm"]]
+
+    for {options, message} <- [
+          {[class_groups: card, conflicting_class_groups: [card: ["shadwo"]]],
+           ~r/unknown class group "shadwo" in :conflicting_class_groups/},
+          {[class_groups: card, conflicting_class_groups: [crad: ["shadow"]]],
+           ~r/unknown class group "crad" in :conflicting_class_groups/},
+          {[conflicting_class_group_modifiers: ["font-size": ["laeding"]]],
+           ~r/unknown class group "laeding" in :conflicting_class_group_modifiers/},
+          {[postfix_lookup_class_groups: ["font-sise"]],
+           ~r/unknown class group "font-sise" in :postfix_lookup_class_groups/},
+          {[class_groups: [card: [card: [{:theme, "spacng"}]]]],
+           ~r/unknown theme scale "spacng"/},
+          {[theme: [radii: ["card"]]], ~r/no class group uses the theme scale "radii"/}
+        ] do
+      assert_raise ArgumentError, message, fn -> Config.build(extend: options) end
+    end
+  end
+
+  test "a new theme scale can be used by a new class group" do
+    assert merge("card-roomy card-2",
+             theme: [card: ["roomy"]],
+             class_groups: [card: [card: [{:theme, "card"}, :number]]]
+           ) == "card-2"
+  end
+
+  test "a complete configuration doesn't need every scale a stylesheet can fill" do
+    path = Path.join(System.tmp_dir!(), "cn-reset-#{System.unique_integer([:positive])}.css")
+    File.write!(path, "@theme { --*: initial; }")
+    on_exit(fn -> File.rm(path) end)
+
+    config = %Config{class_groups: [{"card", ["card-sm", "card-lg"]}]}
+    {tables, [^path]} = Config.build(config: config, css: path)
+    assert Cn.Engine.merge("card-sm card-lg", tables) == "card-lg"
+  end
+
+  test "group and scale names can be written with underscores" do
+    assert merge("text-hero text-lg", class_groups: [font_size: [text: ["hero"]]]) == "text-lg"
+    assert merge("font-heavy font-bold", theme: [font_weight: ["heavy"]]) == "font-bold"
+
+    assert merge("rounded-lg card",
+             class_groups: [my_card: ["card"]],
+             conflicting_class_groups: [my_card: ["rounded"]]
+           ) == "card"
+  end
+
+  test "a prefix that can't match anything raises" do
+    for prefix <- ["tw:", :tw] do
+      assert_raise ArgumentError, ~r/invalid prefix #{inspect(prefix)}, expected a string/, fn ->
+        Config.build(prefix: prefix)
+      end
+    end
+  end
+
+  defp merge(classes, extend) do
+    {tables, []} = Config.build(extend: extend)
+    Cn.Engine.merge(classes, tables)
   end
 end
