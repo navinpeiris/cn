@@ -147,7 +147,7 @@ defmodule Cn.Config do
 
     tables = %{
       prefix: prefix(config.prefix),
-      trie: validators_in_order(trie),
+      trie: trie,
       conflicts: conflicts(config, :conflicting_class_groups, group_ids),
       postfix_conflicts: conflicts(config, :conflicting_class_group_modifiers, group_ids),
       postfix_lookup:
@@ -225,7 +225,7 @@ defmodule Cn.Config do
               "or one of #{inspect(Validators.names())}"
     end
 
-    {node_id, children, [{validator, id} | validators]}
+    {node_id, children, validators ++ [{validator, id}]}
   end
 
   defp definitions(scale, theme) do
@@ -239,10 +239,5 @@ defmodule Cn.Config do
   defp update({id, children, validators}, [part | path], fun) do
     child = children |> Map.get(part, {nil, %{}, []}) |> update(path, fun)
     {id, Map.put(children, part, child), validators}
-  end
-
-  defp validators_in_order({id, children, validators}) do
-    children = Map.new(children, fn {part, child} -> {part, validators_in_order(child)} end)
-    {id, children, Enum.reverse(validators)}
   end
 end
