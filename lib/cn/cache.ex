@@ -8,7 +8,7 @@ defmodule Cn.Cache do
   def create, do: :ets.new(__MODULE__, [:named_table, :public, :set, read_concurrency: true])
 
   def fetch(id, classes, merge) do
-    case :ets.lookup(__MODULE__, {id, classes}) do
+    case lookup({id, classes}) do
       [{_key, result}] ->
         result
 
@@ -18,6 +18,15 @@ defmodule Cn.Cache do
         if :ets.info(__MODULE__, :size) >= @max_entries, do: :ets.delete_all_objects(__MODULE__)
         :ets.insert(__MODULE__, {{id, classes}, result})
         result
+
+      :not_running ->
+        merge.(classes)
     end
+  end
+
+  defp lookup(key) do
+    :ets.lookup(__MODULE__, key)
+  rescue
+    ArgumentError -> :not_running
   end
 end

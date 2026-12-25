@@ -31,4 +31,20 @@ defmodule Cn.CacheTest do
       assert :binary.referenced_byte_size(binary) < 10_000
     end
   end
+
+  @tag :capture_log
+  test "merges when the application isn't running, as in a module attribute" do
+    Application.stop(:cn)
+    on_exit(fn -> Application.ensure_all_started(:cn) end)
+
+    [{module, _bytecode}] =
+      Code.compile_string("""
+      defmodule Cn.CacheTest.Attribute do
+        @base Cn.cn(["px-2", "px-4"])
+        def base, do: @base
+      end
+      """)
+
+    assert module.base() == "px-4"
+  end
 end
